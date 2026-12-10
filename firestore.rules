@@ -1,0 +1,435 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Global Helpers
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'nithishyadav578@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isValidStringList(arr, maxItems, maxItemLen) {
+      return arr is list &&
+        arr.size() <= maxItems &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'campusRole', 'demoSeeded', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'campusRole', 'demoSeeded', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == request.auth.uid &&
+      isValidString(data.displayName, 1, 100) &&
+      isValidString(data.email, 3, 160) &&
+      data.campusRole in ['student', 'staff', 'security'] &&
+      data.demoSeeded is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidItemReport(data) {
+      return data.keys().hasAll([
+        'reporterId', 'reporterName', 'type', 'status', 'visibility',
+        'title', 'category', 'description', 'primaryColor', 'brandOrModel',
+        'locationZone', 'locationDetail', 'eventTimestamp', 'imageUrl',
+        'aiTags', 'sealedForensics', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'reporterId', 'reporterName', 'type', 'status', 'visibility',
+        'title', 'category', 'description', 'primaryColor', 'brandOrModel',
+        'locationZone', 'locationDetail', 'eventTimestamp', 'imageUrl',
+        'aiTags', 'sealedForensics', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.reporterId) &&
+      isValidString(data.reporterName, 1, 80) &&
+      data.type in ['lost', 'found'] &&
+      data.status in ['open', 'matched', 'recovered', 'archived'] &&
+      data.visibility in ['campus', 'private'] &&
+      isValidString(data.title, 2, 120) &&
+      data.category in [
+        'Electronics', 'Wallets & IDs', 'Keys & Lanyards',
+        'Bags & Sleeves', 'Bottles & Gear', 'Books & Notes',
+        'Accessories', 'Other'
+      ] &&
+      isValidString(data.description, 5, 1000) &&
+      isValidString(data.primaryColor, 1, 50) &&
+      isValidString(data.brandOrModel, 0, 80) &&
+      isValidString(data.locationZone, 2, 80) &&
+      isValidString(data.locationDetail, 0, 160) &&
+      isValidString(data.eventTimestamp, 8, 40) &&
+      isValidString(data.imageUrl, 0, 65000) &&
+      isValidStringList(data.aiTags, 8, 50) &&
+      isValidString(data.sealedForensics, 0, 8000) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidItemPrivateClues(data, itemId) {
+      return data.keys().hasAll([
+        'reporterId', 'itemId', 'distinctiveMarks', 'finderNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'reporterId', 'itemId', 'distinctiveMarks', 'finderNotes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.reporterId) &&
+      data.reporterId == request.auth.uid &&
+      isValidId(data.itemId) &&
+      data.itemId == itemId &&
+      isValidStringList(data.distinctiveMarks, 10, 160) &&
+      isValidString(data.finderNotes, 0, 600) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMatchCase(data) {
+      return data.keys().hasAll([
+        'lostItemId', 'foundItemId', 'lostReporterId', 'foundReporterId', 'createdByUid',
+        'participantIds', 'lostItemTitle', 'foundItemTitle', 'status',
+        'confidenceScore', 'visualScore', 'textScore', 'locationScore', 'timeScore',
+        'reasoning', 'matchingSignals', 'agentTrace',
+        'verificationQuestions', 'claimantAnswers', 'verificationScore', 'verificationFeedback',
+        'handoffCode', 'handoffLocation', 'handoffNotes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'lostItemId', 'foundItemId', 'lostReporterId', 'foundReporterId', 'createdByUid',
+        'participantIds', 'lostItemTitle', 'foundItemTitle', 'status',
+        'confidenceScore', 'visualScore', 'textScore', 'locationScore', 'timeScore',
+        'reasoning', 'matchingSignals', 'agentTrace',
+        'verificationQuestions', 'claimantAnswers', 'verificationScore', 'verificationFeedback',
+        'handoffCode', 'handoffLocation', 'handoffNotes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.lostItemId) &&
+      isValidId(data.foundItemId) &&
+      isValidId(data.lostReporterId) &&
+      isValidId(data.foundReporterId) &&
+      isValidId(data.createdByUid) &&
+      data.participantIds is list &&
+      data.participantIds.size() >= 1 &&
+      data.participantIds.size() <= 3 &&
+      data.participantIds[0] is string &&
+      data.participantIds[0].size() <= 128 &&
+      data.lostReporterId in data.participantIds &&
+      data.foundReporterId in data.participantIds &&
+      data.createdByUid in data.participantIds &&
+      isValidString(data.lostItemTitle, 1, 120) &&
+      isValidString(data.foundItemTitle, 1, 120) &&
+      data.status in ['potential', 'verifying', 'verified', 'rejected', 'recovered'] &&
+      isValidScore(data.confidenceScore) &&
+      isValidScore(data.visualScore) &&
+      isValidScore(data.textScore) &&
+      isValidScore(data.locationScore) &&
+      isValidScore(data.timeScore) &&
+      isValidString(data.reasoning, 1, 1200) &&
+      isValidStringList(data.matchingSignals, 8, 160) &&
+      isValidStringList(data.agentTrace, 8, 220) &&
+      isValidStringList(data.verificationQuestions, 5, 260) &&
+      isValidStringList(data.claimantAnswers, 5, 400) &&
+      isValidScore(data.verificationScore) &&
+      isValidString(data.verificationFeedback, 0, 1200) &&
+      isValidString(data.handoffCode, 0, 32) &&
+      isValidString(data.handoffLocation, 0, 160) &&
+      isValidString(data.handoffNotes, 0, 600) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'recipientId', 'senderId', 'itemId', 'matchId', 'type',
+        'title', 'message', 'read', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'recipientId', 'senderId', 'itemId', 'matchId', 'type',
+        'title', 'message', 'read', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.recipientId) &&
+      isValidId(data.senderId) &&
+      isValidId(data.itemId) &&
+      isValidString(data.matchId, 0, 128) &&
+      data.type in ['match_found', 'verification_requested', 'ownership_verified', 'handoff_ready', 'item_recovered'] &&
+      isValidString(data.title, 1, 140) &&
+      isValidString(data.message, 1, 500) &&
+      data.read is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /users/{userId} (PII Strictly Isolated)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'campusRole', 'demoSeeded', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // =========================================================================
+    // Collection: /items/{itemId} (Lost & Found Campus Reports)
+    // =========================================================================
+    match /items/{itemId} {
+      allow get: if isSignedIn() &&
+        isValidId(itemId) &&
+        (existing().visibility == 'campus' || existing().reporterId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.visibility == 'campus' || resource.data.reporterId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidItemReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidItemReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status != 'recovered' || isAdmin()) && (
+          isAdmin() ||
+          // Action 1: Reporter edits own item details or marks own item matched/recovered/archived
+          (
+            existing().reporterId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'primaryColor', 'brandOrModel',
+              'locationZone', 'locationDetail', 'visibility', 'status', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Matching participant flags an open campus item as matched (never recovered)
+          (
+            existing().status == 'open' &&
+            incoming().status == 'matched' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        (existing().reporterId == request.auth.uid || isAdmin());
+
+      // Subcollection: /items/{itemId}/private/{detailId} (Master Gate)
+      match /private/{detailId} {
+        allow get: if isSignedIn() &&
+          isValidId(itemId) &&
+          isValidId(detailId) &&
+          (
+            get(/databases/$(database)/documents/items/$(itemId)).data.reporterId == request.auth.uid ||
+            isAdmin()
+          );
+
+        allow list: if isSignedIn() &&
+          (resource.data.reporterId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser() &&
+          isValidId(itemId) &&
+          isValidId(detailId) &&
+          detailId == 'clues' &&
+          isValidItemPrivateClues(incoming(), itemId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/items/$(itemId)).data.reporterId == request.auth.uid;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(itemId) &&
+          isValidId(detailId) &&
+          isValidItemPrivateClues(incoming(), itemId) &&
+          incoming().reporterId == existing().reporterId &&
+          incoming().itemId == existing().itemId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/items/$(itemId)).data.reporterId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['distinctiveMarks', 'finderNotes', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(itemId) &&
+          isValidId(detailId) &&
+          (
+            get(/databases/$(database)/documents/items/$(itemId)).data.reporterId == request.auth.uid ||
+            isAdmin()
+          );
+      }
+    }
+
+    // =========================================================================
+    // Collection: /matches/{matchId} (AI Detective Matches & Recovery)
+    // =========================================================================
+    match /matches/{matchId} {
+      allow get: if isSignedIn() &&
+        isValidId(matchId) &&
+        (request.auth.uid in existing().participantIds || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (request.auth.uid in resource.data.participantIds || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(matchId) &&
+        isValidMatchCase(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().status == 'potential' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        get(/databases/$(database)/documents/items/$(incoming().lostItemId)).data.reporterId == incoming().lostReporterId &&
+        get(/databases/$(database)/documents/items/$(incoming().lostItemId)).data.type == 'lost' &&
+        get(/databases/$(database)/documents/items/$(incoming().foundItemId)).data.reporterId == incoming().foundReporterId &&
+        get(/databases/$(database)/documents/items/$(incoming().foundItemId)).data.type == 'found';
+
+      allow update: if isVerifiedUser() &&
+        isValidId(matchId) &&
+        isValidMatchCase(incoming()) &&
+        incoming().lostItemId == existing().lostItemId &&
+        incoming().foundItemId == existing().foundItemId &&
+        incoming().lostReporterId == existing().lostReporterId &&
+        incoming().foundReporterId == existing().foundReporterId &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().participantIds == existing().participantIds &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status != 'recovered' || isAdmin()) && (
+          isAdmin() ||
+          // Action 1: Claimant submits ownership verification answers and AI verdict
+          (
+            (existing().lostReporterId == request.auth.uid || existing().createdByUid == request.auth.uid) &&
+            incoming().status in ['verifying', 'verified', 'rejected'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'claimantAnswers', 'verificationScore', 'verificationFeedback',
+              'handoffCode', 'handoffLocation', 'handoffNotes', 'status', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Participant marks verified match as recovered
+          (
+            request.auth.uid in existing().participantIds &&
+            existing().status == 'verified' &&
+            incoming().status == 'recovered' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'handoffNotes', 'updatedAt'])
+          ) ||
+          // Action 3: Participant dismisses potential/verifying match
+          (
+            request.auth.uid in existing().participantIds &&
+            incoming().status == 'rejected' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(matchId);
+    }
+
+    // =========================================================================
+    // Collection: /notifications/{notificationId}
+    // =========================================================================
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() &&
+        isValidId(notificationId) &&
+        (existing().recipientId == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn() &&
+        (resource.data.recipientId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().read == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/items/$(incoming().itemId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        (existing().recipientId == request.auth.uid || isAdmin()) &&
+        incoming().recipientId == existing().recipientId &&
+        incoming().senderId == existing().senderId &&
+        incoming().itemId == existing().itemId &&
+        incoming().matchId == existing().matchId &&
+        incoming().type == existing().type &&
+        incoming().title == existing().title &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        (existing().recipientId == request.auth.uid || isAdmin());
+    }
+
+    // =========================================================================
+    // Collection: /admins/{adminId} (Read-only self check; no client writes)
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

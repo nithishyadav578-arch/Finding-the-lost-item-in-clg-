@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private campus user profile containing PII restricted strictly to the account owner or administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "campusRole": {
+          "type": "string",
+          "enum": ["student", "staff", "security"]
+        },
+        "demoSeeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "campusRole", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "ItemReport": {
+      "title": "ItemReport",
+      "description": "Campus lost or found item report without personal contact PII. Forensic verification clues are sealed server-side.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["lost", "found"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "matched", "recovered", "archived"]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["campus", "private"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Electronics",
+            "Wallets & IDs",
+            "Keys & Lanyards",
+            "Bags & Sleeves",
+            "Bottles & Gear",
+            "Books & Notes",
+            "Accessories",
+            "Other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "primaryColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "brandOrModel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "locationZone": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "locationDetail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "eventTimestamp": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 65000
+        },
+        "aiTags": {
+          "type": "array",
+          "description": "Up to 8 concise descriptive tags extracted by the Vision Agent."
+        },
+        "sealedForensics": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Server-encrypted opaque token containing hidden verification clues for found items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterId",
+        "reporterName",
+        "type",
+        "status",
+        "visibility",
+        "title",
+        "category",
+        "description",
+        "primaryColor",
+        "brandOrModel",
+        "locationZone",
+        "locationDetail",
+        "eventTimestamp",
+        "imageUrl",
+        "aiTags",
+        "sealedForensics",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemPrivateClues": {
+      "title": "ItemPrivateClues",
+      "description": "Readable forensic clues accessible only to the original item finder or campus admin.",
+      "type": "object",
+      "properties": {
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "distinctiveMarks": {
+          "type": "array",
+          "description": "Up to 10 private distinguishing marks."
+        },
+        "finderNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reporterId", "itemId", "distinctiveMarks", "finderNotes", "createdAt", "updatedAt"]
+    },
+    "MatchCase": {
+      "title": "MatchCase",
+      "description": "AI-detected candidate match connecting a lost item report and a found item report with ownership verification and recovery handoff state.",
+      "type": "object",
+      "properties": {
+        "lostItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foundItemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lostReporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foundReporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Bounded list of up to 3 participant UIDs (lostReporterId, foundReporterId, createdByUid) for secure list queries."
+        },
+        "lostItemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "foundItemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["potential", "verifying", "verified", "rejected", "recovered"]
+        },
+        "confidenceScore": {
+          "type": "number"
+        },
+        "visualScore": {
+          "type": "number"
+        },
+        "textScore": {
+          "type": "number"
+        },
+        "locationScore": {
+          "type": "number"
+        },
+        "timeScore": {
+          "type": "number"
+        },
+        "reasoning": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "matchingSignals": {
+          "type": "array",
+          "description": "Up to 8 aligned forensic signals."
+        },
+        "agentTrace": {
+          "type": "array",
+          "description": "Up to 8 multi-agent reasoning steps."
+        },
+        "verificationQuestions": {
+          "type": "array",
+          "description": "Up to 5 targeted ownership verification questions."
+        },
+        "claimantAnswers": {
+          "type": "array",
+          "description": "Up to 5 claimant responses."
+        },
+        "verificationScore": {
+          "type": "number"
+        },
+        "verificationFeedback": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "handoffCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "handoffLocation": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "handoffNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "lostItemId",
+        "foundItemId",
+        "lostReporterId",
+        "foundReporterId",
+        "createdByUid",
+        "participantIds",
+        "lostItemTitle",
+        "foundItemTitle",
+        "status",
+        "confidenceScore",
+        "visualScore",
+        "textScore",
+        "locationScore",
+        "timeScore",
+        "reasoning",
+        "matchingSignals",
+        "agentTrace",
+        "verificationQuestions",
+        "claimantAnswers",
+        "verificationScore",
+        "verificationFeedback",
+        "handoffCode",
+        "handoffLocation",
+        "handoffNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Actionable notification sent to a user regarding potential matches, verification status, or item recovery.",
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["match_found", "verification_requested", "ownership_verified", "handoff_ready", "item_recovered"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientId",
+        "senderId",
+        "itemId",
+        "matchId",
+        "type",
+        "title",
+        "message",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator grant document.",
+      "type": "object",
+      "properties": {
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII isolated to owner and admin."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "#/entities/ItemReport" },
+      "description": "Campus lost and found item reports."
+    },
+    "/items/{itemId}/private/{detailId}": {
+      "schema": { "$ref": "#/entities/ItemPrivateClues" },
+      "description": "Finder-only readable forensic clues subcollection."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchCase" },
+      "description": "AI-detected match pairs with verification Q&A and recovery handoff."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Per-user match and recovery notifications."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin registry documents."
+    }
+  }
+}

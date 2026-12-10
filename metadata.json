@@ -1,0 +1,8 @@
+{
+  "name": "Remix TraceDesk — Lost \u0026 Found Detective",
+  "description": "AI-powered campus Lost \u0026 Found platform that matches lost and found items using multimodal image analysis, descriptions, timestamps, and locations, verifies ownership with targeted questions, and coordinates recovery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
